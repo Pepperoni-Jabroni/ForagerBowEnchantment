@@ -1,0 +1,12 @@
+{
+  "fabric:load_conditions": [
+    {
+      "condition": "forager_bow_ench:config_enabled",
+      "option": "enchanting_table"
+    }
+  ],
+  "replace": false,
+  "values": [
+    "forager_bow_ench:forager"
+  ]
+}

@@ -1,23 +1,23 @@
 package pepjebs.forager_bow_ench.mixin;
 
-import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.projectile.ProjectileEntity;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import pepjebs.forager_bow_ench.ForagerBowEnchantmentMod;
 import pepjebs.forager_bow_ench.util.ForagerArrowEntityInterface;
 
-@Mixin(ProjectileEntity.class)
+@Mixin(Projectile.class)
 public class ForagerProjectileEntity implements ForagerArrowEntityInterface {
 
-    private ProjectileEntity projectileEntity = ((ProjectileEntity) (Object) this);
-
     // 0: OFF, 1: WITH_ITEMS, 2: WITH_XP, 3: WITH_ALL
-    public int isForagerSourcedLevel = 0;
+    @Unique
+    private int isForagerSourcedLevel = 0;
 
     @Override
     public int getForagerLevel() {
@@ -29,42 +29,48 @@ public class ForagerProjectileEntity implements ForagerArrowEntityInterface {
         isForagerSourcedLevel = i;
     }
 
-    @Inject(
-            method = "setVelocity(Lnet/minecraft/entity/Entity;FFFFF)V",
-            at = @At("HEAD")
-    )
-    public void setProjEntityForagerAttr(
+    @Inject(method = "shootFromRotation", at = @At("HEAD"))
+    private void setProjEntityForagerAttr(
             Entity shooter,
-            float pitch,
-            float yaw,
-            float roll,
-            float speed,
-            float divergence,
+            float xRot,
+            float yRot,
+            float zRot,
+            float velocity,
+            float inaccuracy,
             CallbackInfo ci
     ) {
         if (ForagerBowEnchantmentMod.shouldLog()) {
-            ForagerBowEnchantmentMod.LOGGER.info("ProjectileEntity: Called ProjectileEntity.setVelocity");
+            ForagerBowEnchantmentMod.LOGGER.info("Projectile: Called Projectile.shootFromRotation");
         }
-        if (shooter instanceof LivingEntity) {
-            var stack = ((LivingEntity) shooter).getMainHandStack();
+        if (!(shooter instanceof LivingEntity livingShooter)) {
+            return;
+        }
+        int enchantLevel = getForagerEnchantLevel(livingShooter.getMainHandItem());
+        if (enchantLevel == 0) {
+            enchantLevel = getForagerEnchantLevel(livingShooter.getOffhandItem());
+        }
+        if (enchantLevel > 0) {
+            int foragerLevel = getForagerLevelForEnchLevel(enchantLevel);
             if (ForagerBowEnchantmentMod.shouldLog()) {
                 ForagerBowEnchantmentMod.LOGGER.info(
-                        "ProjectileEntity: Found stack "+stack.getItem().getName().getString());
+                        "Projectile: enchantLevel "+enchantLevel+" foragerLevel "+foragerLevel);
             }
-            if (stack.hasEnchantments()
-                    && EnchantmentHelper.get(stack).containsKey(ForagerBowEnchantmentMod.FORAGER_ENCHANT)) {
-                int enchantLevel = EnchantmentHelper.get(stack).get(ForagerBowEnchantmentMod.FORAGER_ENCHANT);
-                int foragerLevel = getForagerLevelForEnchLevel(enchantLevel);
-                if (ForagerBowEnchantmentMod.shouldLog()) {
-                    ForagerBowEnchantmentMod.LOGGER.info(
-                            "ProjectileEntity: enchantLevel "+enchantLevel+" foragerLevel "+foragerLevel);
-                }
-                ((ForagerArrowEntityInterface) projectileEntity).setForagerLevel(foragerLevel);
-            }
+            setForagerLevel(foragerLevel);
         }
     }
 
-    private int getForagerLevelForEnchLevel(int enchantLevel) {
+    @Unique
+    private static int getForagerEnchantLevel(ItemStack stack) {
+        for (var entry : stack.getEnchantments().entrySet()) {
+            if (entry.getKey().is(ForagerBowEnchantmentMod.FORAGER)) {
+                return entry.getIntValue();
+            }
+        }
+        return 0;
+    }
+
+    @Unique
+    private static int getForagerLevelForEnchLevel(int enchantLevel) {
         if (enchantLevel == 1) {
             if (ForagerBowEnchantmentMod.CONFIG == null || ForagerBowEnchantmentMod.CONFIG.doExperienceAsLevelOne) {
                 // 2: WITH_XP
@@ -75,6 +81,6 @@ public class ForagerProjectileEntity implements ForagerArrowEntityInterface {
             }
         }
         // 3: WITH_ALL
-        return  3;
+        return 3;
     }
 }
