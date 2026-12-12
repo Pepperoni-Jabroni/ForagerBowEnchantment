@@ -4,7 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import net.fabricmc.fabric.api.resource.conditions.v1.ResourceCondition;
 import net.fabricmc.fabric.api.resource.conditions.v1.ResourceConditionType;
-import net.minecraft.resources.RegistryOps;
+import net.minecraft.core.HolderGetter;
 import org.jetbrains.annotations.Nullable;
 import pepjebs.forager_bow_ench.ForagerBowEnchantmentMod;
 
@@ -25,7 +25,7 @@ public record ForagerConfigCondition(String option) implements ResourceCondition
     }
 
     @Override
-    public boolean test(@Nullable RegistryOps.RegistryInfoLookup registryInfo) {
+    public boolean test(@Nullable HolderGetter.Provider registries) {
         var config = ForagerBowEnchantmentMod.CONFIG;
         if (config == null) {
             return false;
